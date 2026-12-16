@@ -1006,6 +1006,17 @@ if ($SelfTest) {
   exit 0
 }
 
+# An update replaces the watcher's script, and the watcher that was running
+# ends by itself a moment later. Look once more after that moment, so the new
+# one is started rather than found "already running" just before it stops.
+$watchTimer = New-Object Windows.Threading.DispatcherTimer
+$watchTimer.Interval = [TimeSpan]::FromSeconds(3)
+$watchTimer.Add_Tick({
+  $watchTimer.Stop()
+  Sync-Watcher (Get-OnApps (Read-NotifyApps))
+})
+$watchTimer.Start()
+
 $window.MaxHeight = [Windows.SystemParameters]::WorkArea.Height
 $window.Add_SourceInitialized({
   # A dark title bar to go with the dark page (Windows 10 2004 and later).
