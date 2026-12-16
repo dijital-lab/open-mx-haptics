@@ -399,8 +399,12 @@ $watchShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Open MX Ha
     </StackPanel>
     </Grid>
 
-    <TextBlock x:Name="MessageText" Style="{StaticResource Caption}" Foreground="{StaticResource Warning}"
-               Margin="2,18,0,0" MinHeight="18"/>
+    <DockPanel Margin="2,18,0,0">
+      <TextBlock x:Name="SignatureText" DockPanel.Dock="Right" Style="{StaticResource Caption}"
+                 Foreground="#5C5C5C" Margin="16,0,0,0" VerticalAlignment="Bottom"/>
+      <TextBlock x:Name="MessageText" Style="{StaticResource Caption}" Foreground="{StaticResource Warning}"
+                 MinHeight="18"/>
+    </DockPanel>
   </StackPanel>
   </ScrollViewer>
 </Window>
@@ -431,6 +435,10 @@ if ($window.Icon) {
   $ui.LogoImage.Source = $window.Icon.Decoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1
   $ui.LogoImage.Visibility = 'Visible'
 }
+
+$version = (& $exe --version 2>$null | Select-Object -First 1)
+$ui.SignatureText.Text = if ($version -match '^\d+\.\d+') { "Open MX Haptics $version, by dijital lab" }
+else { 'Open MX Haptics, by dijital lab' }
 
 $script:loading = $false
 $script:state = $null
@@ -925,7 +933,10 @@ function Update-NotifyApps {
 
 function Update-State {
   Show-Message ''
-  Update-FromStatus (Invoke-Haptic @('--status'))
+  $status = Invoke-Haptic @('--status')
+  # A mouse that had dozed off can miss the first look; the second finds it.
+  if (-not $status.Ok) { $status = Invoke-Haptic @('--status') }
+  Update-FromStatus $status
   Update-Agents (Invoke-Haptic @('agents'))
   Update-NotifyApps
 }

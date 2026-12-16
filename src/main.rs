@@ -100,7 +100,7 @@ const PRESETS: &[(&str, &[u8])] = &[
 
 const USAGE: &str = "usage: mx-haptic [--status] [--on|--off] [--intensity <0-100>] [--gap <ms>] \
      [--rescan] [--hook] [-v] [<pattern>[,<pattern>...]]\n       \
-     mx-haptic --list\n       \
+     mx-haptic --list | --version\n       \
      mx-haptic agents [enable|disable <claude|codex|antigravity>]";
 
 #[derive(Default, Serialize, Deserialize)]
@@ -234,6 +234,10 @@ fn parse_args() -> Result<Option<Options>, String> {
         match arg.as_str() {
             "--list" => {
                 print_list();
+                return Ok(None);
+            }
+            "--version" => {
+                println!("{}", env!("CARGO_PKG_VERSION"));
                 return Ok(None);
             }
             "--rescan" => options.rescan = true,

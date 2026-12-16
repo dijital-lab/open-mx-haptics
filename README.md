@@ -1,5 +1,7 @@
 # Open MX Haptics
 
+[![CI](https://github.com/dijital-lab/open-mx-haptics/actions/workflows/ci.yml/badge.svg)](https://github.com/dijital-lab/open-mx-haptics/actions/workflows/ci.yml)
+
 Feel your coding agent through the mouse. When Claude Code, Codex CLI or
 Antigravity CLI finishes a turn, or stops to wait for you, an MX Master 4
 gives a short haptic pulse, so you can look away while it works. Apps that
@@ -145,6 +147,7 @@ a chat reply from a message without looking.
 mx-haptic done                  play a preset: done, attention, notify, error, tick
 mx-haptic knock,knock --gap 250 play waveforms in a row
 mx-haptic --list                presets and waveform names
+mx-haptic --version             the version of the program
 mx-haptic --status              the mouse's haptic settings, as JSON
 mx-haptic --intensity 80        set the strength, 0 to 100
 mx-haptic --on | --off          turn the motor on or off
@@ -181,6 +184,8 @@ Built on the HID++ implementation of
 [OpenLogi](https://github.com/AprilNEA/OpenLogi) (MIT OR Apache-2.0). The
 window follows OpenLogi's dark theme. The icon is an original drawing, made by
 `assets/make-icon.ps1`.
+
+Made by [dijital lab](https://dijitallab.com).
 
 This project is not affiliated with or endorsed by Logitech. Logitech, Logi,
 MX Master and Logi Options+ are trademarks of their owner.

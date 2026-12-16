@@ -17,6 +17,13 @@ $files = 'target\release\mx-haptic.exe', 'ui\open-mx-haptics.ps1', 'ui\notify-wa
   'README.md', 'SECURITY.md', 'LICENSE-MIT', 'LICENSE-APACHE'
 foreach ($file in $files) { Copy-Item (Join-Path $root $file) $stage }
 
+# The notices of the crates compiled into the program travel with it.
+Push-Location $root
+try {
+  python (Join-Path $PSScriptRoot 'third_party_licenses.py') (Join-Path $stage 'THIRD-PARTY-LICENSES.txt')
+  if ($LASTEXITCODE -ne 0) { throw 'Could not collect the third-party licence notices.' }
+} finally { Pop-Location }
+
 $zip = Join-Path $root "dist\$name.zip"
 # Written entry by entry with forward slashes: Compress-Archive in Windows
 # PowerShell 5.1 stores backslashes, which other unzip tools take as part of
