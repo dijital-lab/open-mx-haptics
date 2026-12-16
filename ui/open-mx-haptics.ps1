@@ -26,8 +26,7 @@ $presetsPath = [IO.Path]::ChangeExtension($exe, 'presets.json')
 $defaultPresets = @{ done = 'completed'; attention = 'knock,knock' }
 $defaultAppPattern = 'happy_alert'
 $notifyPath = [IO.Path]::ChangeExtension($exe, 'notify.json')
-$watchScript = Join-Path $PSScriptRoot 'notify-watch.ps1'
-$watchShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Open MX Haptics notifications.lnk'
+$watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
 
 # Colours and radii follow OpenLogi's dark theme (themes/openlogi.json).
 [xml]$xaml = @'
@@ -786,25 +785,14 @@ function Test-Watcher {
 }
 
 # The watcher runs, and starts at sign-in, only while an app is switched on.
+# Starting it and registering it are the watcher's own business; this window
+# only says which of the two it wants.
 function Sync-Watcher($apps) {
-  if ($apps.Count -eq 0) {
-    # Only this copy's own shortcut: a second copy of the program, such as a
-    # fresh build, must not switch off the watcher of the installed one.
-    if (Test-Path $watchShortcut) {
-      $existing = (New-Object -ComObject WScript.Shell).CreateShortcut($watchShortcut)
-      if ($existing.Arguments -like "*$watchScript*") { Remove-Item $watchShortcut -ErrorAction SilentlyContinue }
-    }
+  if (-not (Test-Path $watchExe)) {
+    if ($apps.Count -gt 0) { Show-Message 'mx-haptic-watch.exe is missing, so no app is listened to.' }
     return
   }
-  if (-not (Test-Path $watchScript)) { Show-Message 'notify-watch.ps1 is missing, so no app is listened to.'; return }
-  $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$watchScript`" -Exe `"$exe`""
-  $link = (New-Object -ComObject WScript.Shell).CreateShortcut($watchShortcut)
-  $link.TargetPath = 'powershell.exe'
-  $link.Arguments = $arguments
-  $link.WindowStyle = 7
-  $link.Description = 'Open MX Haptics: listens for app notifications'
-  $link.Save()
-  if (-not (Test-Watcher)) { Start-Process powershell.exe -ArgumentList $arguments -WindowStyle Hidden }
+  if ($apps.Count -gt 0) { & $watchExe enable } else { & $watchExe disable }
 }
 
 function Get-OnApps($apps) {

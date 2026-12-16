@@ -1,6 +1,6 @@
 [package]
 name = "open-mx-haptics"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
@@ -12,6 +12,10 @@ publish = false
 name = "mx-haptic"
 path = "src/main.rs"
 
+[[bin]]
+name = "mx-haptic-watch"
+path = "src/watch.rs"
+
 [dependencies]
 # OpenLogi's HID++ stack, pinned to one upstream commit.
 openlogi-hid = { git = "https://github.com/AprilNEA/OpenLogi", rev = "6b64b209868fa2aa52d3ecbf0236407bdbd591f2" }
@@ -20,6 +24,23 @@ tokio = { version = "1", default-features = false, features = ["rt", "macros", "
 serde = { version = "1", features = ["derive"] }
 # preserve_order: a settings file we add a hook to keeps its key order.
 serde_json = { version = "1", features = ["preserve_order"] }
+
+# The notification watcher asks Windows who sent each notification. The same
+# version OpenLogi's HID layer already brings in, so nothing is built twice.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "ApplicationModel",
+  "Foundation_Collections",
+  "UI_Notifications",
+  "UI_Notifications_Management",
+  "Win32_Security",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+] }
+
+# Embeds the icon and the file details into the programs.
+[build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 lto = "fat"

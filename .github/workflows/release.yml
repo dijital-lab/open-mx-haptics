@@ -3,9 +3,12 @@
 # so in a form that can be checked.
 name: Release
 
+# Started by hand it builds the same zip as a candidate, to be checked before
+# a tag makes it public.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write          # create the release
@@ -28,6 +31,7 @@ jobs:
           rustc --version
 
       - name: The tag must match the version in Cargo.toml
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
@@ -63,12 +67,23 @@ jobs:
           }
           "result=$result" >> $env:GITHUB_OUTPUT
 
+      - name: Keep the zip with this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-zip
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          retention-days: 14
+
       - name: Attest where the zip was built
+        if: github.ref_type == 'tag'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*.zip
 
       - name: Publish the release
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

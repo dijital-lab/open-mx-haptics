@@ -3,3 +3,4 @@ target/
 *.presets.json
 *.notify.json
 dist/
+*-STATE.md

@@ -11,7 +11,7 @@ $stage = Join-Path $root "dist\$name"
 Remove-Item (Join-Path $root 'dist') -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $stage | Out-Null
 
-$files = 'target\release\mx-haptic.exe', 'ui\open-mx-haptics.ps1', 'ui\notify-watch.ps1',
+$files = 'target\release\mx-haptic.exe', 'target\release\mx-haptic-watch.exe', 'ui\open-mx-haptics.ps1',
   'assets\open-mx-haptics.ico', 'install.ps1', 'packaging\Install.cmd', 'packaging\Uninstall.cmd',
   'packaging\Run-Portable.cmd',
   'README.md', 'SECURITY.md', 'LICENSE-MIT', 'LICENSE-APACHE'

@@ -14,9 +14,9 @@ It is three small pieces:
   waveform on it. Agents call it from their hooks.
 - A settings window for the parts you set once: how strong the motor is, which
   waveform each notification plays, and which agents and apps send them.
-- An optional background watcher that turns Windows notifications from the
-  apps you pick into pulses. It only runs while at least one app is switched
-  on.
+- `mx-haptic-watch`, an optional background program that turns Windows
+  notifications from the apps you pick into pulses. It only runs while at
+  least one app is switched on.
 
 Logi Options+ does not have to be running. It works next to
 [OpenLogi](https://github.com/AprilNEA/OpenLogi), whose HID++ library it is
@@ -39,7 +39,7 @@ built on.
 This copies the program to `%LOCALAPPDATA%\Programs\OpenMXHaptics` and adds
 "Open MX Haptics" to the Start menu. Nothing needs administrator rights, and
 nothing is installed outside that folder, the Start menu shortcut and, if you
-use it, the Startup shortcut of the notification watcher.
+use it, the sign-in entry of the notification watcher.
 
 To remove it, hooks included, double-click `Uninstall.cmd`.
 
@@ -53,9 +53,9 @@ If you do move it, open the window: an agent whose hooks still call the old
 place says so, and switching it off and on points them at the new one.
 
 A portable copy still writes outside its folder in two cases, both of which
-you switch on yourself: the hooks in an agent's settings file, and the Startup
-shortcut of the notification watcher. To leave no trace, switch every agent
-and app off in the window, then delete the folder.
+you switch on yourself: the hooks in an agent's settings file, and the
+sign-in entry of the notification watcher. To leave no trace, switch every
+agent and app off in the window, then delete the folder.
 
 The program is not code-signed, so Windows may ask whether you trust the
 file. Release zips are built by this repository's
@@ -65,9 +65,9 @@ result of a Microsoft Defender scan. The program opens no network connection
 and needs no administrator rights; [SECURITY.md](SECURITY.md) lists what it
 touches and how to check a download.
 
-The window and the watcher are PowerShell scripts. Their shortcuts start them
-with `-ExecutionPolicy Bypass` for that one process, so they run on a machine
-that blocks unsigned scripts. The policy of the machine itself is not changed.
+The window is a PowerShell script. Its shortcut starts it with
+`-ExecutionPolicy Bypass` for that one process, so it runs on a machine that
+blocks unsigned scripts. The policy of the machine itself is not changed.
 
 ### Build it yourself
 
@@ -132,9 +132,11 @@ a chat reply from a message without looking.
   app you want is missing, let it notify you once and press Refresh.
 - Only the identity of the sending app is read. The title and text of a
   notification are never read, stored or logged.
-- While at least one app is switched on, a small hidden PowerShell script
-  (`notify-watch.ps1`) runs in the background and starts at sign-in through a
-  shortcut in your Startup folder. Switch every app off and both go away.
+- While at least one app is switched on, a small program without a window
+  (`mx-haptic-watch.exe`) runs in the background and starts at sign-in. It
+  registers itself for that under your own account, in the `Run` key of the
+  registry, where Task Manager lists it under Startup apps. Switch every app
+  off and both the program and the entry go away.
 - It checks once a second, so a pulse can trail the notification by a moment.
 - An app that only notifies while its window is in the background will only
   pulse then. That is the app's choice and cannot be changed from here.

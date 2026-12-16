@@ -8,7 +8,15 @@ $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:LOCALAPPDATA 'Programs\OpenMXHaptics'
 $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Open MX Haptics.lnk'
 $installed = Join-Path $target 'mx-haptic.exe'
-$watchShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Open MX Haptics notifications.lnk'
+$watcher = Join-Path $target 'mx-haptic-watch.exe'
+# Versions before 0.2.0 ran the notification watcher as a script from this shortcut.
+$oldShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Open MX Haptics notifications.lnk'
+
+# A running watcher holds its own file; ask it to end before the file is
+# replaced or removed.
+function Stop-Watcher {
+  if (Test-Path $watcher) { & $watcher stop; Start-Sleep -Milliseconds 1500 }
+}
 
 if ($Uninstall) {
   # Take the hooks out of every agent before the program they call is gone.
@@ -18,10 +26,9 @@ if ($Uninstall) {
   if ($helper) {
     foreach ($agent in 'claude', 'codex', 'antigravity') { & $helper agents disable $agent *> $null }
   }
-  Remove-Item $shortcut, $watchShortcut -ErrorAction SilentlyContinue
-  # The notification watcher ends by itself once its list is gone.
-  Remove-Item (Join-Path $target 'mx-haptic.notify.json') -ErrorAction SilentlyContinue
-  Start-Sleep -Milliseconds 1500
+  if (Test-Path $watcher) { & $watcher disable }
+  Stop-Watcher
+  Remove-Item $shortcut, $oldShortcut -ErrorAction SilentlyContinue
   Remove-Item $target -Recurse -ErrorAction SilentlyContinue
   'Open MX Haptics was removed.'
   return
@@ -36,10 +43,13 @@ function Find-Source([string]$name, [string]$folder) {
   if ($name -eq 'mx-haptic.exe') { throw 'mx-haptic.exe was not found. In a source checkout, build first: cargo build --release' }
   throw "$name was not found next to install.ps1."
 }
-$sources = (Find-Source 'mx-haptic.exe' 'target\release'), (Find-Source 'open-mx-haptics.ps1' 'ui'),
-  (Find-Source 'notify-watch.ps1' 'ui'), (Find-Source 'open-mx-haptics.ico' 'assets')
+$sources = (Find-Source 'mx-haptic.exe' 'target\release'), (Find-Source 'mx-haptic-watch.exe' 'target\release'),
+  (Find-Source 'open-mx-haptics.ps1' 'ui'), (Find-Source 'open-mx-haptics.ico' 'assets')
 
 New-Item -ItemType Directory -Force $target | Out-Null
+Stop-Watcher
+# The script watcher of earlier versions ends once its file is gone.
+Remove-Item (Join-Path $target 'notify-watch.ps1'), $oldShortcut -ErrorAction SilentlyContinue
 try { Copy-Item $sources $target -Force }
 catch { throw "Could not copy the files. Close the Open MX Haptics window and try again. ($($_.Exception.Message))" }
 # A downloaded release carries the "came from the internet" mark; installing

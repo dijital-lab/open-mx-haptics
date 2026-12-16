@@ -2,7 +2,7 @@
 
 ## What the program does on your computer
 
-- **No network.** Neither `mx-haptic.exe` nor the scripts open a network
+- **No network.** Neither of the two programs nor the scripts open a network
   connection. There is no telemetry, no update check and no account.
 - **No administrator rights.** Everything runs as you.
 - **The mouse.** `mx-haptic.exe` talks to Logitech HID++ devices to find the
@@ -13,14 +13,17 @@
   - the hook entries in an agent's settings file, with a one-time backup
     beside it: `~/.claude/settings.json`, `~/.codex/hooks.json`,
     `~/.gemini/config/hooks.json`
-  - a Start menu shortcut when you install, and a Startup shortcut while the
-    notification watcher is in use
+  - a Start menu shortcut when you install
+  - one value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`,
+    named "Open MX Haptics notifications", while the notification watcher is
+    in use, so that it starts when you sign in
 - **Notifications.** The watcher asks Windows which app sent each
   notification. It never reads a notification's title or text, and it keeps
   nothing.
 
-The scripts are plain text: `open-mx-haptics.ps1`, `notify-watch.ps1` and
-`install.ps1` can be read before they are run.
+The scripts are plain text: `open-mx-haptics.ps1` and `install.ps1` can be
+read before they are run. The two programs, `mx-haptic.exe` and
+`mx-haptic-watch.exe`, are built from `src/` by the release workflow.
 
 ## Checking a download
 
