@@ -1,6 +1,8 @@
 # Installs Open MX Haptics for the current user, or removes it with -Uninstall.
-# Build first: cargo build --release
-param([switch]$Uninstall)
+# Works from an unpacked release (the files lie next to this script) and from
+# a source checkout after: cargo build --release
+# -Open shows the window once the install is done.
+param([switch]$Uninstall, [switch]$Open)
 
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:LOCALAPPDATA 'Programs\OpenMXHaptics'
@@ -22,13 +24,24 @@ if ($Uninstall) {
   return
 }
 
-$built = Join-Path $PSScriptRoot 'target\release\mx-haptic.exe'
-if (-not (Test-Path $built)) { throw 'Build first: cargo build --release' }
+# Each file is taken from beside this script (a release) or from where the
+# source tree keeps it.
+function Find-Source([string]$name, [string]$folder) {
+  foreach ($path in (Join-Path $PSScriptRoot $name), (Join-Path $PSScriptRoot "$folder\$name")) {
+    if (Test-Path $path) { return $path }
+  }
+  if ($name -eq 'mx-haptic.exe') { throw 'mx-haptic.exe was not found. In a source checkout, build first: cargo build --release' }
+  throw "$name was not found next to install.ps1."
+}
+$sources = (Find-Source 'mx-haptic.exe' 'target\release'), (Find-Source 'open-mx-haptics.ps1' 'ui'),
+  (Find-Source 'notify-watch.ps1' 'ui'), (Find-Source 'open-mx-haptics.ico' 'assets')
 
 New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item $built $installed -Force
-Copy-Item (Join-Path $PSScriptRoot 'ui\open-mx-haptics.ps1'), (Join-Path $PSScriptRoot 'ui\notify-watch.ps1'),
-  (Join-Path $PSScriptRoot 'assets\open-mx-haptics.ico') $target -Force
+try { Copy-Item $sources $target -Force }
+catch { throw "Could not copy the files. Close the Open MX Haptics window and try again. ($($_.Exception.Message))" }
+# A downloaded release carries the "came from the internet" mark; installing
+# it is the decision to trust it, so the installed copies drop the mark.
+Get-ChildItem $target -File | Unblock-File
 
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
 $link.TargetPath = 'powershell.exe'
@@ -40,3 +53,4 @@ $link.Save()
 
 "Installed to $target"
 'Open "Open MX Haptics" from the Start menu and switch on the agents you use.'
+if ($Open) { Start-Process powershell.exe -ArgumentList $link.Arguments -WindowStyle Hidden }

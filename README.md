@@ -25,9 +25,34 @@ built on.
 - Windows 10 or 11
 - A Logitech mouse with the HID++ haptic feature (`0x19b0`). Tested on an MX
   Master 4 over a Logi Bolt receiver.
-- [Rust](https://rustup.rs) 1.99 or newer, to build it
 
 ## Install
+
+1. Download the zip from the
+   [latest release](https://github.com/dijital-lab/open-mx-haptics/releases/latest)
+   and unzip it.
+2. Double-click `Install.cmd`.
+3. In the window that opens, switch on the agents and apps you use.
+
+This copies the program to `%LOCALAPPDATA%\Programs\OpenMXHaptics` and adds
+"Open MX Haptics" to the Start menu. Nothing needs administrator rights, and
+nothing is installed outside that folder, the Start menu shortcut and, if you
+use it, the Startup shortcut of the notification watcher.
+
+To remove it, hooks included, double-click `Uninstall.cmd`.
+
+The program is not code-signed, so Windows may ask whether you trust the
+file. Release zips are built by this repository's
+[release workflow](.github/workflows/release.yml) from the tagged source, and
+each one comes with its SHA-256.
+
+The window and the watcher are PowerShell scripts. Their shortcuts start them
+with `-ExecutionPolicy Bypass` for that one process, so they run on a machine
+that blocks unsigned scripts. The policy of the machine itself is not changed.
+
+### Build it yourself
+
+With [Rust](https://rustup.rs) 1.99 or newer:
 
 ```powershell
 git clone https://github.com/dijital-lab/open-mx-haptics
@@ -36,17 +61,7 @@ cargo build --release
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-This copies the program to `%LOCALAPPDATA%\Programs\OpenMXHaptics` and adds
-"Open MX Haptics" to the Start menu. Open it and switch on the agents you use.
-Nothing needs administrator rights, and nothing is installed outside that
-folder, the Start menu shortcut and, if you use it, the Startup shortcut of
-the notification watcher.
-
-The window and the watcher are PowerShell scripts. Their shortcuts start them
-with `-ExecutionPolicy Bypass` for that one process, so they run on a machine
-that blocks unsigned scripts. The policy of the machine itself is not changed.
-
-To remove it, hooks included:
+To remove that install:
 `powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall`
 
 ## The window

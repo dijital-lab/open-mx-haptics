@@ -2,3 +2,4 @@ target/
 *.route.json
 *.presets.json
 *.notify.json
+dist/
