@@ -1,0 +1,27 @@
+[package]
+name = "open-mx-haptics"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+description = "Haptic notifications for coding agents on Logitech mice with a haptic motor"
+repository = "https://github.com/dijital-lab/open-mx-haptics"
+publish = false
+
+[[bin]]
+name = "mx-haptic"
+path = "src/main.rs"
+
+[dependencies]
+# OpenLogi's HID++ stack, pinned to one upstream commit.
+openlogi-hid = { git = "https://github.com/AprilNEA/OpenLogi", rev = "6b64b209868fa2aa52d3ecbf0236407bdbd591f2" }
+hidpp = { package = "openlogi-hidpp", git = "https://github.com/AprilNEA/OpenLogi", rev = "6b64b209868fa2aa52d3ecbf0236407bdbd591f2" }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time"] }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: a settings file we add a hook to keeps its key order.
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
