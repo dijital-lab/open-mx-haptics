@@ -2,5 +2,6 @@ target/
 *.route.json
 *.presets.json
 *.notify.json
+*.window.json
 dist/
 *-STATE.md
