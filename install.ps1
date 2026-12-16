@@ -11,9 +11,12 @@ $installed = Join-Path $target 'mx-haptic.exe'
 $watchShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Open MX Haptics notifications.lnk'
 
 if ($Uninstall) {
-  if (Test-Path $installed) {
-    # Take the hooks out of every agent before the program they call is gone.
-    foreach ($agent in 'claude', 'codex', 'antigravity') { & $installed agents disable $agent *> $null }
+  # Take the hooks out of every agent before the program they call is gone.
+  # With nothing installed, the copy beside this script does it: that covers a
+  # folder that was only ever run in place.
+  $helper = $installed, (Join-Path $PSScriptRoot 'mx-haptic.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if ($helper) {
+    foreach ($agent in 'claude', 'codex', 'antigravity') { & $helper agents disable $agent *> $null }
   }
   Remove-Item $shortcut, $watchShortcut -ErrorAction SilentlyContinue
   # The notification watcher ends by itself once its list is gone.

@@ -107,25 +107,55 @@ fn is_ours(handler: &Value) -> bool {
         .is_some_and(|command| command.contains(MARKER))
 }
 
-fn has_ours(root: &Value, agent: &Agent, event: &str) -> bool {
+/// The commands of our hooks in one list of handlers.
+fn our_commands(handlers: &Value) -> Vec<&str> {
+    handlers
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|handler| is_ours(handler))
+        .filter_map(|handler| handler.get("command").and_then(Value::as_str))
+        .collect()
+}
+
+/// The commands of our hooks for one event.
+fn ours<'a>(root: &'a Value, agent: &Agent, event: &str) -> Vec<&'a str> {
     if agent.layout == Layout::Named {
         return root
             .get(HOOK_NAME)
             .and_then(|hook| hook.get(event))
-            .and_then(Value::as_array)
-            .is_some_and(|handlers| handlers.iter().any(is_ours));
+            .map(our_commands)
+            .unwrap_or_default();
     }
     root.get("hooks")
         .and_then(|hooks| hooks.get(event))
         .and_then(Value::as_array)
-        .is_some_and(|groups| {
-            groups.iter().any(|group| {
-                group
-                    .get("hooks")
-                    .and_then(Value::as_array)
-                    .is_some_and(|handlers| handlers.iter().any(is_ours))
-            })
-        })
+        .into_iter()
+        .flatten()
+        .filter_map(|group| group.get("hooks"))
+        .flat_map(our_commands)
+        .collect()
+}
+
+fn has_ours(root: &Value, agent: &Agent, event: &str) -> bool {
+    !ours(root, agent, event).is_empty()
+}
+
+/// This executable as hooks spell it.
+fn exe_in_command() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    Ok(exe.to_string_lossy().replace('\\', "/"))
+}
+
+/// Whether a hook of ours calls a copy of the program other than this one,
+/// as happens after a portable folder is moved.
+fn calls_another_copy(root: &Value, agent: &Agent, here: &str) -> bool {
+    let here = here.to_lowercase();
+    agent.events.iter().any(|(event, _)| {
+        ours(root, agent, event)
+            .iter()
+            .any(|command| !command.to_lowercase().contains(&here))
+    })
 }
 
 /// Remove every hook of ours, and whatever that leaves empty.
@@ -162,8 +192,7 @@ fn strip(root: &mut Value, agent: &Agent) {
 /// slashes and no quotes where the path allows it, so `cmd`, PowerShell and a
 /// POSIX shell all read it the same way.
 fn command(preset: &str, extra: &str) -> Result<String, String> {
-    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-    let exe = exe.to_string_lossy().replace('\\', "/");
+    let exe = exe_in_command()?;
     Ok(if exe.contains(' ') {
         format!("\"{exe}\" --hook {preset}{extra}")
     } else {
@@ -247,6 +276,7 @@ fn write(path: &Path, root: &Value, crlf: bool) -> Result<(), String> {
 }
 
 fn report() -> Value {
+    let here = exe_in_command().ok();
     AGENTS
         .iter()
         .map(|agent| {
@@ -260,6 +290,8 @@ fn report() -> Value {
                 "name": agent.name,
                 "installed": installed,
                 "enabled": enabled,
+                "elsewhere": matches!((&state, &here), (Some(Ok(root)), Some(here))
+                    if enabled && calls_another_copy(root, agent, here)),
                 "config": path.map(|path| path.to_string_lossy().into_owned()),
                 "events": agent.events.iter()
                     .map(|(event, preset)| json!({ "event": event, "preset": preset }))
@@ -376,6 +408,17 @@ mod tests {
         assert!(has_ours(&root, antigravity, "Stop"));
         strip(&mut root, antigravity);
         assert_eq!(root, before);
+    }
+
+    #[test]
+    fn a_hook_that_calls_another_copy_is_noticed() {
+        let claude = agent("claude");
+        let mut root = json!({});
+        add(&mut root, claude).unwrap();
+        let here = exe_in_command().unwrap();
+        assert!(!calls_another_copy(&root, claude, &here));
+        assert!(!calls_another_copy(&root, claude, &here.to_uppercase()));
+        assert!(calls_another_copy(&root, claude, "D:/moved/mx-haptic.exe"));
     }
 
     #[test]

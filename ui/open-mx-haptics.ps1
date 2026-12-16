@@ -12,6 +12,11 @@ public static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 # Its own identity, so the taskbar shows this window's icon and not PowerShell's.
 [void][OpenMxHaptics.Dwm]::SetCurrentProcessExplicitAppUserModelID('dijital-lab.OpenMXHaptics')
 
+# A copy unpacked from a download carries the "came from the internet" mark on
+# every file. Running it is the decision to trust it; without the mark Windows
+# does not ask again each time a hook starts the program.
+Get-ChildItem $PSScriptRoot -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
+
 $exe = @(
   (Join-Path $PSScriptRoot 'mx-haptic.exe'),
   (Join-Path $PSScriptRoot '..\target\release\mx-haptic.exe')
@@ -712,8 +717,10 @@ function Update-Agents($result) {
     $caption.Margin = '0,1,0,0'
     $caption.Text = if ($agent.problem) { 'Its settings file could not be read, so it was left alone.' }
     elseif (-not $agent.installed) { 'Not found on this computer' }
+    elseif ($agent.elsewhere) { 'Its hooks call another copy of this program. Switch it off and on to point them here.' }
     else { 'Hooks: ' + (($agent.events | ForEach-Object { $_.event }) -join ', ') }
     if (-not $agent.installed) { $title.Foreground = $window.FindResource('Muted') }
+    if ($agent.elsewhere) { $caption.Foreground = $window.FindResource('Warning') }
     [void]$text.Children.Add($title)
     [void]$text.Children.Add($caption)
     [void]$row.Children.Add($text)

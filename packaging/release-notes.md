@@ -8,6 +8,10 @@ Haptic notifications on an MX Master 4 from Claude Code, Codex CLI and Antigravi
 
 No administrator rights and no Rust are needed. To remove it again, double-click `Uninstall.cmd`.
 
+## Or run it without installing
+
+Unzip it where you want to keep it and double-click `Run-Portable.cmd`. Nothing is copied anywhere: the program and its settings stay in that folder. If you move the folder later, open the window and switch your agents off and on once.
+
 ## Before you run it
 
 - The program is not code-signed, so Windows may ask whether you trust the file. The zip is built by this repository's release workflow from the tagged source; its SHA-256 is in the `.sha256` file next to it. Check it with `Get-FileHash <zip> -Algorithm SHA256`.

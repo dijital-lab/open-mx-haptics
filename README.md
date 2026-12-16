@@ -41,10 +41,27 @@ use it, the Startup shortcut of the notification watcher.
 
 To remove it, hooks included, double-click `Uninstall.cmd`.
 
+### Run it without installing
+
+The unzipped folder is complete on its own. Double-click `Run-Portable.cmd`
+and the window opens from where it lies: nothing is copied, and the program
+keeps its settings in files next to itself. Keep the folder somewhere
+permanent, because the hooks you switch on call the program in that folder.
+If you do move it, open the window: an agent whose hooks still call the old
+place says so, and switching it off and on points them at the new one.
+
+A portable copy still writes outside its folder in two cases, both of which
+you switch on yourself: the hooks in an agent's settings file, and the Startup
+shortcut of the notification watcher. To leave no trace, switch every agent
+and app off in the window, then delete the folder.
+
 The program is not code-signed, so Windows may ask whether you trust the
 file. Release zips are built by this repository's
 [release workflow](.github/workflows/release.yml) from the tagged source, and
-each one comes with its SHA-256.
+each release lists its SHA-256, a signed record of where it was built and the
+result of a Microsoft Defender scan. The program opens no network connection
+and needs no administrator rights; [SECURITY.md](SECURITY.md) lists what it
+touches and how to check a download.
 
 The window and the watcher are PowerShell scripts. Their shortcuts start them
 with `-ExecutionPolicy Bypass` for that one process, so they run on a machine
