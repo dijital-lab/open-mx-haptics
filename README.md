@@ -8,6 +8,8 @@ gives a short haptic pulse, so you can look away while it works. Apps that
 have no hooks, such as desktop chat apps, can pulse through their Windows
 notifications instead, each with a pattern of its own.
 
+![The Open MX Haptics window](docs/screenshot.png)
+
 It is three small pieces:
 
 - `mx-haptic`, a command-line program that finds the mouse and plays a
