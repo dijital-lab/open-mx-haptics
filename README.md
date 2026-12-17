@@ -8,6 +8,8 @@ gives a short haptic pulse, so you can look away while it works. Apps that
 have no hooks, such as desktop chat apps, can pulse through their Windows
 notifications instead, each with a pattern of its own.
 
+![The Open MX Haptics window](docs/screenshot.png)
+
 It is three small pieces:
 
 - `mx-haptic`, a command-line program that finds the mouse and plays a
@@ -90,6 +92,12 @@ To remove that install:
 - **Intensity** sets how strong every pulse is. The bars show the last pattern
   at that strength.
 - **Feel a waveform** plays each of the waveforms the mouse offers.
+- **Play and Repeat**, under the bars, send the pattern shown there to the
+  mouse. With Repeat on it plays again and again at the **Loop speed** you
+  set, until you press pause or close the window; pick another waveform and
+  the loop moves to it. A loop left alone ends after 30 minutes. It keeps the
+  motor busy, so expect the battery to run down faster.
+- **Theme**, beside Refresh, follows Windows or stays light or dark.
 - **Notify me** picks what a finished turn and a waiting agent feel like.
 - **Send from** adds the notification hooks to an agent, or takes them out
   again.
@@ -154,6 +162,10 @@ mx-haptic --status              the mouse's haptic settings, as JSON
 mx-haptic --intensity 80        set the strength, 0 to 100
 mx-haptic --on | --off          turn the motor on or off
 mx-haptic --hook done           for hooks: prints nothing, always exits 0
+mx-haptic --loop wave --every 300 --for 120
+                                play again every 300 ms, for 120 seconds
+                                (default 400 ms and 60 s, at most an hour;
+                                --until-eof also ends it when its input closes)
 mx-haptic agents                which agents carry the hooks, as JSON
 mx-haptic agents enable codex   add them to one (or: disable)
                                 agents: claude, codex, antigravity

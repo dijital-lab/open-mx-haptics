@@ -9,7 +9,8 @@
   haptic feature, read and set its strength, and play a waveform.
 - **Files it writes**, all of them only when you ask in the window:
   - its own settings, next to the program: `mx-haptic.route.json`,
-    `mx-haptic.presets.json`, `mx-haptic.notify.json`
+    `mx-haptic.presets.json`, `mx-haptic.notify.json`,
+    `mx-haptic.window.json`
   - the hook entries in an agent's settings file, with a one-time backup
     beside it: `~/.claude/settings.json`, `~/.codex/hooks.json`,
     `~/.gemini/config/hooks.json`

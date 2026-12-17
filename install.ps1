@@ -50,8 +50,17 @@ New-Item -ItemType Directory -Force $target | Out-Null
 Stop-Watcher
 # The script watcher of earlier versions ends once its file is gone.
 Remove-Item (Join-Path $target 'notify-watch.ps1'), $oldShortcut -ErrorAction SilentlyContinue
-try { Copy-Item $sources $target -Force }
-catch { throw "Could not copy the files. Close the Open MX Haptics window and try again. ($($_.Exception.Message))" }
+# A window that was closed a moment ago, or one still open, can hold a file or
+# bring the watcher back; give it a few tries before giving up.
+for ($try = 1; ; $try++) {
+  try { Copy-Item $sources $target -Force; break }
+  catch {
+    if ($try -ge 4) {
+      throw "Could not copy the files. Close the Open MX Haptics window and try again. ($($_.Exception.Message))"
+    }
+    Stop-Watcher
+  }
+}
 # A downloaded release carries the "came from the internet" mark; installing
 # it is the decision to trust it, so the installed copies drop the mark.
 Get-ChildItem $target -File | Unblock-File

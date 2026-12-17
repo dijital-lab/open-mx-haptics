@@ -18,6 +18,7 @@
 //! mx-haptic --intensity 80 square
 //! mx-haptic --off
 //! mx-haptic --hook done          # for a hook: silent, always succeeds
+//! mx-haptic --loop wave --every 300 --for 120   # again and again
 //! mx-haptic agents               # which coding agents carry the hooks
 //! mx-haptic agents enable codex  # claude, codex or antigravity
 //! ```
@@ -68,6 +69,14 @@ const RESCAN_HOLD: Duration = Duration::from_secs(60);
 const DEFAULT_GAP: Duration = Duration::from_millis(220);
 /// Longest pattern accepted.
 const MAX_STEPS: usize = 8;
+/// A loop starts its pattern again this often when `--every` is not given.
+const DEFAULT_EVERY: Duration = Duration::from_millis(400);
+/// A loop ends by itself after this long when `--for` is not given.
+const DEFAULT_LOOP_LIMIT: Duration = Duration::from_secs(60);
+/// The longest a loop may be asked to run.
+const MAX_LOOP_LIMIT: Duration = Duration::from_secs(3600);
+/// Plays in a row a loop may lose before it gives up.
+const LOOP_MISSES: u8 = 5;
 
 /// Waveform ids by their Logi Options+ names.
 const WAVEFORMS: &[(&str, u8)] = &[
@@ -100,6 +109,7 @@ const PRESETS: &[(&str, &[u8])] = &[
 
 const USAGE: &str = "usage: mx-haptic [--status] [--on|--off] [--intensity <0-100>] [--gap <ms>] \
      [--rescan] [--hook] [-v] [<pattern>[,<pattern>...]]\n       \
+     mx-haptic --loop [--every <ms>] [--for <seconds>] [--until-eof] [<pattern>]\n       \
      mx-haptic --list | --version\n       \
      mx-haptic agents [enable|disable <claude|codex|antigravity>]";
 
@@ -126,9 +136,18 @@ struct Configure {
     intensity: Option<u8>,
 }
 
+/// Play the pattern again and again.
+struct Repeat {
+    /// From one start of the pattern to the next.
+    every: Duration,
+    /// The loop ends by itself after this long.
+    limit: Duration,
+}
+
 struct Options {
     steps: Vec<u8>,
     gap: Duration,
+    repeat: Option<Repeat>,
     rescan: bool,
     verbose: bool,
     /// Print the device's settings after everything else.
@@ -223,12 +242,16 @@ fn parse_args() -> Result<Option<Options>, String> {
     let mut options = Options {
         steps: Vec::new(),
         gap: DEFAULT_GAP,
+        repeat: None,
         rescan: false,
         verbose: false,
         status: false,
         configure: None,
     };
     let user = user_presets();
+    let mut looped = false;
+    let mut every = DEFAULT_EVERY;
+    let mut limit = DEFAULT_LOOP_LIMIT;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -243,7 +266,23 @@ fn parse_args() -> Result<Option<Options>, String> {
             "--rescan" => options.rescan = true,
             "-v" | "--verbose" => options.verbose = true,
             // Both read in `main`, before anything can fail.
-            "--hook" | "--json-reply" => {}
+            "--hook" | "--json-reply" | "--until-eof" => {}
+            "--loop" => looped = true,
+            "--every" => {
+                let ms: u64 = args
+                    .next()
+                    .and_then(|value| value.parse().ok())
+                    .ok_or("--every takes milliseconds")?;
+                every = Duration::from_millis(ms.clamp(50, 10_000));
+            }
+            "--for" => {
+                let seconds: u64 = args
+                    .next()
+                    .and_then(|value| value.parse().ok())
+                    .filter(|seconds| *seconds > 0)
+                    .ok_or("--for takes a number of seconds")?;
+                limit = Duration::from_secs(seconds).min(MAX_LOOP_LIMIT);
+            }
             "--status" => options.status = true,
             "--on" => options.configure.get_or_insert_default().enabled = Some(true),
             "--off" => options.configure.get_or_insert_default().enabled = Some(false),
@@ -274,6 +313,9 @@ fn parse_args() -> Result<Option<Options>, String> {
     }
     if options.steps.len() > MAX_STEPS {
         return Err(format!("a pattern holds at most {MAX_STEPS} waveforms"));
+    }
+    if looped {
+        options.repeat = Some(Repeat { every, limit });
     }
     Ok(Some(options))
 }
@@ -379,13 +421,40 @@ async fn serve(
         }
     }
 
-    for (position, waveform) in options.steps.iter().enumerate() {
-        if position > 0 {
-            tokio::time::sleep(options.gap).await;
+    let started = tokio::time::Instant::now();
+    let mut next = started;
+    let mut misses = 0u8;
+    loop {
+        let mut played = Ok(());
+        for (position, waveform) in options.steps.iter().enumerate() {
+            if position > 0 {
+                tokio::time::sleep(options.gap).await;
+            }
+            if let Err(reason) = call(feature_index, PLAY_FUNCTION, &[*waveform]).await {
+                played = Err(device(&format!("waveform {waveform:#04x} refused"), reason));
+                break;
+            }
         }
-        call(feature_index, PLAY_FUNCTION, &[*waveform])
-            .await
-            .map_err(|reason| device(&format!("waveform {waveform:#04x} refused"), reason))?;
+        let Some(repeat) = &options.repeat else {
+            played?;
+            break;
+        };
+        match played {
+            Ok(()) => misses = 0,
+            // Another program talking to the same receiver can cost a loop a
+            // reply now and then. The first play has no such excuse.
+            Err(error) => {
+                misses += 1;
+                if next == started || misses >= LOOP_MISSES {
+                    return Err(error);
+                }
+            }
+        }
+        next = (next + repeat.every).max(tokio::time::Instant::now());
+        if next.duration_since(started) >= repeat.limit {
+            break;
+        }
+        tokio::time::sleep_until(next).await;
     }
 
     if options.status || options.configure.is_some() {
@@ -544,7 +613,21 @@ async fn main() -> std::process::ExitCode {
         Ok(None) => return ExitCode::SUCCESS,
         Err(message) => return fail(2, format!("{message}\n{USAGE}")),
     };
-    match tokio::time::timeout(RUN_TIMEOUT, run(&options)).await {
+    if std::env::args().any(|arg| arg == "--until-eof") {
+        // Whoever started the loop holds the other end of standard input, so
+        // the loop cannot outlive them: closing it, or dying, ends it.
+        std::thread::spawn(|| {
+            let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+            std::process::exit(0);
+        });
+    }
+    // A loop runs for as long as it was asked to; everything else stays under
+    // a hook's own timeout.
+    let allowed = options
+        .repeat
+        .as_ref()
+        .map_or(RUN_TIMEOUT, |repeat| repeat.limit + RUN_TIMEOUT);
+    match tokio::time::timeout(allowed, run(&options)).await {
         Ok(Ok(())) => ExitCode::SUCCESS,
         Ok(Err(reason)) => fail(1, reason),
         Err(_) => fail(1, "gave up: the run took too long".into()),
