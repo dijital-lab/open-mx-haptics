@@ -76,17 +76,17 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
     </Style>
     <Style x:Key="Section" TargetType="TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="15"/>
-      <Setter Property="Margin" Value="2,22,0,0"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="Margin" Value="2,26,0,0"/>
     </Style>
     <Style x:Key="Subheading" TargetType="TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontSize" Value="16"/>
     </Style>
     <Style x:Key="Divider" TargetType="Border">
       <Setter Property="Height" Value="1"/>
       <Setter Property="Background" Value="{DynamicResource Rule}"/>
-      <Setter Property="Margin" Value="2,18,0,0"/>
+      <Setter Property="Margin" Value="2,12,0,0"/>
     </Style>
     <Style x:Key="Caption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="12"/>
@@ -156,7 +156,7 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
             <Grid>
               <Ellipse x:Name="Disc" Fill="{DynamicResource Disc}" Stroke="Transparent" StrokeThickness="2">
                 <Ellipse.Effect>
-                  <DropShadowEffect x:Name="Glow" Color="#3B82F6" BlurRadius="14" ShadowDepth="0" Opacity="0.45"/>
+                  <DropShadowEffect x:Name="Glow" Color="#3B82F6" BlurRadius="9" ShadowDepth="0" Opacity="0.28"/>
                 </Ellipse.Effect>
               </Ellipse>
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -249,7 +249,7 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="Height" Value="60"/>
+      <Setter Property="Height" Value="68"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -261,7 +261,7 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
                       CornerRadius="8"/>
               <!-- Lit by the window for the waveform that is on the stage. -->
               <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                      BorderThickness="1" CornerRadius="8" Padding="11,8,8,6">
+                      BorderThickness="1" CornerRadius="8" Padding="11,12,8,10">
                 <ContentPresenter/>
               </Border>
             </Grid>
@@ -390,7 +390,20 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
                   <Thumb>
                     <Thumb.Template>
                       <ControlTemplate TargetType="Thumb">
-                        <Border Background="{DynamicResource SwitchOff}" CornerRadius="3" Margin="2,2,3,2"/>
+                        <Border Background="Transparent">
+                          <Border x:Name="Grip" Background="{DynamicResource Muted}" Width="3" Margin="0,2"
+                                  CornerRadius="2" Opacity="0.35"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Grip" Property="Opacity" Value="0.85"/>
+                            <Setter TargetName="Grip" Property="Width" Value="5"/>
+                          </Trigger>
+                          <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Grip" Property="Opacity" Value="1"/>
+                            <Setter TargetName="Grip" Property="Width" Value="5"/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
                       </ControlTemplate>
                     </Thumb.Template>
                   </Thumb>
@@ -453,18 +466,41 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
                   </ControlTemplate>
                 </ToggleButton.Template>
               </ToggleButton>
-              <ContentPresenter IsHitTestVisible="False" Margin="10,0,22,0" VerticalAlignment="Center"
-                                Content="{TemplateBinding SelectionBoxItem}"/>
+              <TextBlock x:Name="Selection" IsHitTestVisible="False" Margin="8,0,22,0" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis"
+                         Text="{Binding SelectionBoxItem, RelativeSource={RelativeSource TemplatedParent}}"/>
               <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
                      PopupAnimation="Fade" IsOpen="{TemplateBinding IsDropDownOpen}">
                 <Border Background="{DynamicResource Popup}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1"
                         CornerRadius="6" Padding="4" Margin="0,4,0,0"
                         MinWidth="{TemplateBinding ActualWidth}">
-                  <StackPanel IsItemsHost="True"/>
+                  <ScrollViewer MaxHeight="182" VerticalScrollBarVisibility="Auto" CanContentScroll="True"
+                                HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel IsItemsHost="True"/>
+                  </ScrollViewer>
                 </Border>
               </Popup>
             </Grid>
             <ControlTemplate.Triggers>
+              <!-- Only the closed picker uses short names. The menu and stored values stay intact. -->
+              <Trigger Property="SelectedItem" Value="sharp state change">
+                <Setter TargetName="Selection" Property="Text" Value="sharp state"/>
+              </Trigger>
+              <Trigger Property="SelectedItem" Value="damp state change">
+                <Setter TargetName="Selection" Property="Text" Value="damp state"/>
+              </Trigger>
+              <Trigger Property="SelectedItem" Value="sharp collision">
+                <Setter TargetName="Selection" Property="Text" Value="sharp hit"/>
+              </Trigger>
+              <Trigger Property="SelectedItem" Value="damp collision">
+                <Setter TargetName="Selection" Property="Text" Value="damp hit"/>
+              </Trigger>
+              <Trigger Property="SelectedItem" Value="subtle collision">
+                <Setter TargetName="Selection" Property="Text" Value="subtle hit"/>
+              </Trigger>
+              <Trigger Property="SelectedItem" Value="whisper collision">
+                <Setter TargetName="Selection" Property="Text" Value="whisper hit"/>
+              </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="0.4"/>
               </Trigger>
@@ -473,10 +509,14 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="WavePicker" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+      <Setter Property="ToolTip" Value="{Binding SelectedItem, RelativeSource={RelativeSource Self}}"/>
+    </Style>
   </Window.Resources>
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-  <StackPanel Margin="28,16,28,12">
+  <Grid>
+  <Viewbox x:Name="PageView" Stretch="Uniform" StretchDirection="DownOnly">
+  <StackPanel x:Name="Page" Width="974" Margin="28,16,28,12">
     <DockPanel Margin="2,0,0,14">
       <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Refresh" VerticalAlignment="Center"
               Height="30"/>
@@ -514,59 +554,71 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
           <Label Style="{StaticResource Info}" HorizontalAlignment="Left"
                  ToolTip="The switch and the intensity are the mouse's own settings. They are kept in the mouse, so they also apply to every other program that makes it pulse, and they stay when this window is closed.&#x0a;&#x0a;Off means the mouse stays still for everything."/>
         </DockPanel>
-        <Canvas x:Name="Stage" Height="72" Width="470" Margin="0,12,0,8" HorizontalAlignment="Center"/>
+        <Canvas x:Name="Stage" Height="80" Width="470" Margin="0,12,0,8" HorizontalAlignment="Center"/>
         <!-- What is on the stage, and the two things to do with it. -->
         <DockPanel>
-          <Button x:Name="PlayButton" DockPanel.Dock="Left" Style="{StaticResource Play}" ToolTip="Play">
-            <Path x:Name="PlayGlyph" Fill="{DynamicResource DiscGlyph}" Data="M0,0 L9,6 L0,12 Z" Margin="3,0,0,0"/>
-          </Button>
-          <ToggleButton x:Name="RepeatButton" DockPanel.Dock="Left" Style="{StaticResource Repeat}"
-                        Margin="6,0,0,0" ToolTip="Repeat"/>
+          <Border DockPanel.Dock="Left" Background="{DynamicResource Page}" CornerRadius="20"
+                  BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="2,1,4,1">
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="PlayButton" Style="{StaticResource Play}" ToolTip="Play">
+                <Path x:Name="PlayGlyph" Fill="{DynamicResource DiscGlyph}" Data="M0,0 L9,6 L0,12 Z" Margin="3,0,0,0"/>
+              </Button>
+              <ToggleButton x:Name="RepeatButton" Style="{StaticResource Repeat}" Margin="2,0,0,0" ToolTip="Repeat"/>
+            </StackPanel>
+          </Border>
           <Label DockPanel.Dock="Right" Style="{StaticResource Info}" Margin="8,0,0,0"
                  ToolTip="Play sends the pattern named here to the mouse.&#x0a;&#x0a;With Repeat on it plays again and again, at the loop speed set below, until you press pause or close this window. Pick another waveform and the loop moves to it. A loop left alone ends after 30 minutes.&#x0a;&#x0a;A loop keeps the motor busy, so the battery runs down faster, and notifications are hard to tell apart from it."/>
-          <TextBlock x:Name="StageLabel" VerticalAlignment="Center" Margin="10,0,0,1" FontSize="13"
+          <TextBlock x:Name="StageLabel" VerticalAlignment="Center" Margin="12,0,0,1" FontSize="13"
                      Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,10"/>
-        <DockPanel>
-          <TextBlock Text="Intensity" Width="84" VerticalAlignment="Center"/>
-          <Button x:Name="DefaultButton" Style="{StaticResource Quiet}" DockPanel.Dock="Right"
-                  Content="Reset" Margin="6,0,-8,0"/>
-          <TextBlock x:Name="IntensityText" DockPanel.Dock="Right" Width="50" TextAlignment="Right"
-                     VerticalAlignment="Center" Text="-"/>
-          <Slider x:Name="IntensitySlider" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="84"/><ColumnDefinition Width="*"/><ColumnDefinition Width="108"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="6"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock Text="Intensity" VerticalAlignment="Center"/>
+          <Slider x:Name="IntensitySlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
                   TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
-        </DockPanel>
-        <DockPanel Margin="0,6,0,0">
-          <TextBlock x:Name="LoopSpeedLabel" Text="Loop speed" Width="84" VerticalAlignment="Center"/>
-          <TextBlock x:Name="LoopSpeedText" DockPanel.Dock="Right" Width="98" TextAlignment="Right"
-                     VerticalAlignment="Center" Margin="0,0,2,0"/>
-          <Slider x:Name="LoopSpeed" Minimum="0" Maximum="100" SmallChange="2" LargeChange="10"
-                  Value="54" VerticalAlignment="Center"/>
-        </DockPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,-8,0">
+            <TextBlock x:Name="IntensityText" VerticalAlignment="Center" Text="-"/>
+            <Button x:Name="DefaultButton" Style="{StaticResource Quiet}" Content="Reset" Margin="8,0,0,0"/>
+          </StackPanel>
+          <TextBlock x:Name="LoopSpeedLabel" Grid.Row="2" Text="Loop speed" VerticalAlignment="Center"/>
+          <Slider x:Name="LoopSpeed" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100"
+                  SmallChange="2" LargeChange="10" Value="54" VerticalAlignment="Center"/>
+          <TextBlock x:Name="LoopSpeedText" Grid.Row="2" Grid.Column="2" TextAlignment="Right"
+                     VerticalAlignment="Center"/>
+        </Grid>
       </StackPanel>
     </Border>
 
     <TextBlock Style="{StaticResource Section}" Text="Feel a waveform"/>
-    <UniformGrid x:Name="WaveformPanel" Columns="4" Margin="0,12,-8,-8"/>
+    <!-- Two rows of four, with the scrollbar in the gap between the columns. -->
+    <ScrollViewer x:Name="WaveScroll" Margin="0,12,-18,0" MaxHeight="152" CanContentScroll="True"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel x:Name="WaveformPanel" Width="520" HorizontalAlignment="Left"/>
+    </ScrollViewer>
     </StackPanel>
 
     <StackPanel Grid.Column="2">
     <TextBlock Style="{StaticResource Section}" Margin="2,0,0,0" Text="Notify me"/>
     <Grid Margin="2,12,0,0">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/><ColumnDefinition Width="140"/>
-        <ColumnDefinition Width="58"/><ColumnDefinition Width="38"/>
+        <ColumnDefinition Width="*"/><ColumnDefinition Width="104"/>
+        <ColumnDefinition Width="54"/><ColumnDefinition Width="38"/>
       </Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
       <TextBlock Grid.Row="0" Text="When a turn finishes" VerticalAlignment="Center" Margin="0,0,0,8"/>
-      <ComboBox x:Name="DoneWave" Grid.Row="0" Grid.Column="1" Margin="0,0,8,8"/>
+      <ComboBox x:Name="DoneWave" Style="{StaticResource WavePicker}" Grid.Row="0" Grid.Column="1" Margin="0,0,8,8"/>
       <ComboBox x:Name="DoneCount" Grid.Row="0" Grid.Column="2" Margin="0,0,8,8"/>
       <Button x:Name="DoneTest" Grid.Row="0" Grid.Column="3" Style="{StaticResource Try}" Margin="0,0,0,8">
         <Path Fill="{DynamicResource Text}" Data="M0,0 L8,5 L0,10 Z" Margin="2,0,0,0"/>
       </Button>
       <TextBlock Grid.Row="1" Text="When an agent waits" VerticalAlignment="Center"/>
-      <ComboBox x:Name="AttentionWave" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0"/>
+      <ComboBox x:Name="AttentionWave" Style="{StaticResource WavePicker}" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0"/>
       <ComboBox x:Name="AttentionCount" Grid.Row="1" Grid.Column="2" Margin="0,0,8,0"/>
       <Button x:Name="AttentionTest" Grid.Row="1" Grid.Column="3" Style="{StaticResource Try}">
         <Path Fill="{DynamicResource Text}" Data="M0,0 L8,5 L0,10 Z" Margin="2,0,0,0"/>
@@ -574,7 +626,7 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
     </Grid>
 
     <Border Style="{StaticResource Divider}"/>
-    <StackPanel Orientation="Horizontal" Margin="2,16,0,0">
+    <StackPanel Orientation="Horizontal" Margin="2,12,0,0">
       <TextBlock Style="{StaticResource Subheading}" Text="Send from"/>
       <Label Style="{StaticResource Info}"
              ToolTip="Switching an agent on adds a line to its own hooks file, so it runs this program when a turn ends or when it waits for you.&#x0a;&#x0a;Codex asks you to trust a new hook once: type /hooks in Codex and choose Trust.&#x0a;&#x0a;Antigravity only reports a finished turn."/>
@@ -582,18 +634,23 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
     <StackPanel x:Name="AgentPanel" Margin="2,4,0,0"/>
 
     <Border Style="{StaticResource Divider}"/>
-    <StackPanel Orientation="Horizontal" Margin="2,16,0,0">
+    <StackPanel Orientation="Horizontal" Margin="2,12,0,0">
       <TextBlock Style="{StaticResource Subheading}" Text="Listen to apps"/>
       <Label Style="{StaticResource Info}"
              ToolTip="For apps that have no hooks: the mouse plays the pattern you pick when a chosen app shows a Windows notification.&#x0a;&#x0a;An app appears in this list once it has a notification waiting in the notification centre. Let it notify you once, then press Refresh.&#x0a;&#x0a;While an app is switched on, a small program keeps watch in the background and starts when you sign in. Switch every app off and it goes away.&#x0a;&#x0a;An app that only notifies while its window is in the background will only pulse then."/>
     </StackPanel>
     <TextBlock x:Name="NotifyCaption" Style="{StaticResource Caption}" Margin="2,5,0,0"
                Text="Only the app's name is read, never the message."/>
-    <StackPanel x:Name="NotifyPanel" Margin="2,4,0,0"/>
+    <!-- Keep the scrollbar in the page margin so the switches stay aligned. -->
+    <ScrollViewer x:Name="AppScroll" Margin="2,4,-14,0" MaxHeight="114" CanContentScroll="True"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel x:Name="NotifyPanel" Width="420" HorizontalAlignment="Left"/>
+    </ScrollViewer>
     </StackPanel>
     </Grid>
 
-    <DockPanel Margin="2,12,0,0">
+    <Grid Margin="2,12,0,0">
+    <DockPanel>
       <!-- The dijital lab mark: a semicolon drawn as two nodes and a tail. -->
       <Viewbox DockPanel.Dock="Right" Height="15" Margin="7,0,0,1" VerticalAlignment="Bottom"
                ToolTip="dijital lab">
@@ -609,8 +666,23 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
       <TextBlock x:Name="MessageText" Style="{StaticResource Caption}" Foreground="{DynamicResource Warning}"
                  MinHeight="18"/>
     </DockPanel>
+    <!-- One step shorter, one step taller: rows of waveforms, and apps to match. -->
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+      <Button x:Name="FoldButton" Style="{StaticResource Quiet}" Width="30" Height="20" Padding="0"
+              ToolTip="Show fewer rows">
+        <Path Stroke="{DynamicResource Muted}" StrokeThickness="1.6" Data="M0,5 L5,0 L10,5"
+              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+      </Button>
+      <Button x:Name="UnfoldButton" Style="{StaticResource Quiet}" Width="30" Height="20" Padding="0"
+              ToolTip="Show more rows">
+        <Path Stroke="{DynamicResource Muted}" StrokeThickness="1.6" Data="M0,0 L5,5 L10,0"
+              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+      </Button>
+    </StackPanel>
+    </Grid>
   </StackPanel>
-  </ScrollViewer>
+  </Viewbox>
+  </Grid>
 </Window>
 '@
 
@@ -633,6 +705,13 @@ foreach ($node in $xaml.SelectNodes('//*[@*[local-name()="Name"]]')) {
     if ($found) { $ui[$name] = $found }
   }
 }
+
+# WorkArea is in WPF units, including when Windows scales a 1080p display to 150%.
+$window.MaxHeight = [Windows.SystemParameters]::WorkArea.Height
+$window.MaxWidth = [Windows.SystemParameters]::WorkArea.Width
+# Leave room for the title bar and frame when the available area is small.
+$ui.PageView.MaxWidth = $window.MaxWidth - 24
+$ui.PageView.MaxHeight = $window.MaxHeight - 48
 
 if ($window.Icon) {
   # The largest drawing in the icon file, beside the name of the mouse.
@@ -722,7 +801,7 @@ $strengthBrushes = 0..9 | ForEach-Object { New-Object Windows.Media.SolidColorBr
 function Update-Stage {
   $on = [bool]$ui.EnabledBox.IsChecked
   $scale = if ($on) { [Math]::Max(0.06, $ui.IntensitySlider.Value / 100) } else { 0.5 }
-  Set-BarHeights $stageBars $script:stageSamples 72 $scale
+  Set-BarHeights $stageBars $script:stageSamples $ui.Stage.Height $scale
   for ($i = 0; $i -lt $stageBars.Count; $i++) {
     $sample = $script:stageSamples[$i]
     $stageBars[$i].Fill = if ($sample -le 0 -or $i -ge $script:lit) { $restBrush }
@@ -808,16 +887,16 @@ function Set-Transport {
   $ui.PlayButton.ToolTip = if ($looping) { 'Pause' } else { 'Play' }
   $repeat = [bool]$ui.RepeatButton.IsChecked -and $ui.RepeatButton.IsEnabled
   $ui.LoopSpeed.IsEnabled = $repeat
-  $ui.LoopSpeedLabel.Opacity = if ($repeat) { 1 } else { 0.4 }
-  $ui.LoopSpeedText.Opacity = if ($repeat) { 1 } else { 0.4 }
+  $ui.LoopSpeedLabel.Opacity = $ui.LoopSpeedText.Opacity = if ($repeat) { 1 } else { 0.58 }
 }
 
 # What this window remembers: the theme, what the stage held, how fast a loop ran.
-$script:settings = @{ theme = 'system'; every = 400; pattern = 'wave' }
+$script:settings = @{ theme = 'system'; every = 400; pattern = 'wave'; rows = 4 }
 if (Test-Path $windowPath) {
   try {
     $saved = [IO.File]::ReadAllText($windowPath) | ConvertFrom-Json
     if ('system', 'light', 'dark' -contains $saved.theme) { $script:settings.theme = [string]$saved.theme }
+    if ($saved.rows -ge 1 -and $saved.rows -le 4) { $script:settings.rows = [int]$saved.rows }
     if ($saved.every -ge 100 -and $saved.every -le 2000) { $script:settings.every = [int]$saved.every }
     if ($saved.pattern) { $script:settings.pattern = [string]$saved.pattern }
   } catch { }
@@ -830,7 +909,8 @@ function Save-Window {
     if ($script:stagePattern) { $script:settings.pattern = [string]$script:stagePattern }
   }
   [IO.File]::WriteAllText($windowPath, ([ordered]@{
-        theme = $script:settings.theme; every = $script:settings.every; pattern = $script:settings.pattern
+        theme = $script:settings.theme; rows = $script:settings.rows
+        every = $script:settings.every; pattern = $script:settings.pattern
       } | ConvertTo-Json))
 }
 
@@ -838,9 +918,11 @@ $tileLine = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::Fro
 $tileFill = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x1C, 0x3B, 0x82, 0xF6))
 $clear = [Windows.Media.Brushes]::Transparent
 
+$script:waveTiles = @()
+
 # The tile of the waveform on the stage carries the accent.
 function Update-Tiles {
-  foreach ($tile in $ui.WaveformPanel.Children) {
+  foreach ($tile in $script:waveTiles) {
     $lit = ([string]$tile.Tag -eq $script:stagePattern)
     $tile.BorderBrush = if ($lit) { $tileLine } else { $clear }
     $tile.Background = if ($lit) { $tileFill } else { $clear }
@@ -985,7 +1067,7 @@ function Update-FromStatus($result) {
     Set-DeviceControls $true
     $ui.IntensitySlider.IsEnabled = ($state.levels -ne 'unknown')
 
-    if ($ui.WaveformPanel.Children.Count -eq 0) {
+    if ($script:waveTiles.Count -eq 0) {
       foreach ($id in $state.waveforms) {
         $glyph = New-Object Windows.Controls.Canvas
         $glyph.Height = 22
@@ -1015,7 +1097,13 @@ function Update-FromStatus($result) {
           if ([string]$sender.Tag -ne $script:stagePattern) {
             $sender.Content.Children[0].Children[0].Fill.Color = Get-Color $script:palette.Ink
           } })
-        [void]$ui.WaveformPanel.Children.Add($button)
+        if ($script:waveTiles.Count % 4 -eq 0) {
+          $tileRow = [Windows.Controls.Primitives.UniformGrid]::new()
+          $tileRow.Columns = 4
+          [void]$ui.WaveformPanel.Children.Add($tileRow)
+        }
+        [void]$tileRow.Children.Add($button)
+        $script:waveTiles += $button
       }
       foreach ($box in $ui.DoneWave, $ui.AttentionWave) {
         foreach ($id in $state.waveforms) { [void]$box.Items.Add((Format-Wave $id)) }
@@ -1028,6 +1116,9 @@ function Update-FromStatus($result) {
       # The stage opens on what it held last, if this mouse still offers it.
       $known = @($stage.pattern.Split(',') | Where-Object { $state.waveforms -notcontains $_ }).Count -eq 0
       Show-Pattern $(if ($known) { $stage.pattern } else { [string]$state.waveforms[0] })
+      # Restore the selected tile as well as the preview.
+      $selected = [Array]::IndexOf($state.waveforms, $script:stagePattern)
+      if ($selected -ge 8) { $ui.WaveScroll.ScrollToVerticalOffset([Math]::Floor($selected / 4)) }
     }
   } finally { $script:loading = $false }
   Update-Stage
@@ -1040,7 +1131,7 @@ function Update-Agents($result) {
   $ui.AgentPanel.Children.Clear()
   foreach ($agent in $agents) {
     $row = New-Object Windows.Controls.DockPanel
-    $row.Margin = '0,10,0,0'
+    $row.Margin = '0,8,0,0'
     $switch = New-Object Windows.Controls.CheckBox
     $switch.Style = $window.FindResource('Switch')
     $switch.IsChecked = [bool]$agent.enabled
@@ -1196,7 +1287,7 @@ function Update-NotifyApps {
       # The same columns as "Notify me", so the two lists line up.
       $row = New-Object Windows.Controls.Grid
       $row.Margin = '0,8,0,0'
-      foreach ($width in -1, 140, 58, 38) {
+      foreach ($width in -1, 104, 54, 38) {
         $column = New-Object Windows.Controls.ColumnDefinition
         $column.Width = if ($width -lt 0) { New-Object Windows.GridLength 1, 'Star' }
         else { New-Object Windows.GridLength $width }
@@ -1228,6 +1319,7 @@ function Update-NotifyApps {
       # Every app carries its own pattern, so each one can be told apart.
       if ($waveforms.Count -gt 0) {
         $waveBox = New-Object Windows.Controls.ComboBox
+        $waveBox.Style = $window.FindResource('WavePicker')
         foreach ($wave in $waveforms) { [void]$waveBox.Items.Add((Format-Wave $wave)) }
         $countBox = New-Object Windows.Controls.ComboBox
         foreach ($count in '1x', '2x', '3x') { [void]$countBox.Items.Add($count) }
@@ -1255,7 +1347,7 @@ function Update-NotifyApps {
     }
   } finally { $script:loading = $wasLoading }
   # Brings the watcher back after a sign-out, an update or a crash.
-  if ($null -ne $seen) { Sync-Watcher (Get-OnApps $saved) }
+  if (-not $SelfTest -and $null -ne $seen) { Sync-Watcher (Get-OnApps $saved) }
 }
 
 function Update-State {
@@ -1311,7 +1403,7 @@ $ui.EnabledBox.Add_Click({
 $ui.DefaultButton.Add_Click({
   if ($script:state) { $ui.IntensitySlider.Value = [double]$script:state.default_intensity }
 })
-$ui.RefreshButton.Add_Click({ Update-State })
+$ui.RefreshButton.Add_Click({ Update-State; Update-Fold })
 Show-LoopSpeed
 $ui.PlayButton.Add_Click({ if ($script:loop) { Stop-Loop } else { Invoke-Stage $script:stagePattern } })
 # Checked and Unchecked, not Click: they also fire when something other than
@@ -1419,8 +1511,52 @@ $ui.ThemeBox.Add_SelectionChanged({
 # Windows may have changed its own theme while this window was in the back.
 $window.Add_Activated({ if ($script:settings.theme -eq 'system') { Set-Theme 'system' } })
 
+# The window comes in steps: four rows of waveforms down to one, each with as
+# many apps as end level with them. It opens at the tallest step the screen
+# has room for, no taller than the one chosen last with the two buttons.
+$appsForRows = @{ 1 = 1; 2 = 3; 3 = 5 }
+$script:rows = 4
+
+function Get-MaxRows { [Math]::Max(1, [int][Math]::Ceiling($script:waveTiles.Count / 4)) }
+
+function Set-ListHeights([int]$rows) {
+  $open = $rows -ge (Get-MaxRows)
+  $ui.WaveScroll.MaxHeight = if ($open) { [double]::PositiveInfinity } else { 76 * $rows }
+  $ui.AppScroll.MaxHeight = if ($open) { [double]::PositiveInfinity } else { 38 * $appsForRows[$rows] }
+}
+
+function Test-Fits([int]$rows) {
+  Set-ListHeights $rows
+  $ui.Page.Measure([Windows.Size]::new([double]::PositiveInfinity, [double]::PositiveInfinity))
+  $fits = ($ui.Page.DesiredSize.Height + 48) -le [Windows.SystemParameters]::WorkArea.Height
+  Set-ListHeights $script:rows
+  $fits
+}
+
+function Set-Rows([int]$rows) {
+  $script:rows = [Math]::Min([Math]::Max($rows, 1), (Get-MaxRows))
+  Set-ListHeights $script:rows
+  if ($script:state) {
+    # Keep the waveform on the stage in sight.
+    $row = [Math]::Floor([Array]::IndexOf($script:state.waveforms, $script:stagePattern) / 4)
+    $ui.WaveScroll.ScrollToVerticalOffset([Math]::Max(0, $row - $script:rows + 1))
+  }
+  $ui.FoldButton.IsEnabled = $script:rows -gt 1
+  $ui.UnfoldButton.IsEnabled = $script:rows -lt (Get-MaxRows) -and (Test-Fits ($script:rows + 1))
+}
+
+function Update-Fold {
+  $rows = [Math]::Min($script:settings.rows, (Get-MaxRows))
+  while ($rows -gt 1 -and -not (Test-Fits $rows)) { $rows-- }
+  Set-Rows $rows
+}
+
+$ui.FoldButton.Add_Click({ $script:settings.rows = $script:rows - 1; Set-Rows $script:settings.rows; Save-Window })
+$ui.UnfoldButton.Add_Click({ $script:settings.rows = $script:rows + 1; Set-Rows $script:settings.rows; Save-Window })
+
 Set-DeviceControls $false
 Update-State
+Update-Fold
 
 if ($SelfTest) {
   [pscustomobject]@{
@@ -1429,12 +1565,13 @@ if ($SelfTest) {
     Enabled   = $ui.EnabledBox.IsChecked
     Intensity = $ui.IntensityText.Text
     Stage     = $ui.StageLabel.Text
-    Waveforms = $ui.WaveformPanel.Children.Count
+    Waveforms = $script:waveTiles.Count
     Done      = Get-Pattern $ui.DoneWave $ui.DoneCount
     Attention = Get-Pattern $ui.AttentionWave $ui.AttentionCount
     Apps      = $ui.NotifyPanel.Children.Count
     Listening = ((Get-OnApps (Read-NotifyApps)).Values | ForEach-Object { "$($_.name)=$($_.pattern)" }) -join '; '
     Agents    = $ui.AgentPanel.Children.Count
+    Fold      = "rows $($script:rows), page $([int]$ui.Page.DesiredSize.Height) of $([int][Windows.SystemParameters]::WorkArea.Height)"
     Loop      = "repeat $($ui.RepeatButton.IsChecked), $($ui.LoopSpeedText.Text)"
     Message   = $ui.MessageText.Text
   } | Format-List
@@ -1452,7 +1589,6 @@ $watchTimer.Add_Tick({
 })
 $watchTimer.Start()
 
-$window.MaxHeight = [Windows.SystemParameters]::WorkArea.Height
 $window.Add_Closing({ Stop-Loop; Save-Window })
 $window.Add_SourceInitialized({ Set-TitleBar })
 # Started from a hidden console, the window would open behind whatever has
