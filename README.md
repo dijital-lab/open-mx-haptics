@@ -20,7 +20,8 @@ It is three small pieces:
   notifications from the apps you pick into pulses. It only runs while at
   least one app is switched on.
 
-Logi Options+ does not have to be running. It works next to
+Logi Options+ does not have to be installed or running: the program talks to
+the mouse itself. It works next to
 [OpenLogi](https://github.com/AprilNEA/OpenLogi), whose HID++ library it is
 built on.
 
