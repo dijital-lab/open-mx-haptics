@@ -22,7 +22,29 @@ $exe = @(
   (Join-Path $PSScriptRoot '..\target\release\mx-haptic.exe')
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $exe) { throw 'mx-haptic.exe was not found next to this script.' }
+
+# The three questions the window opens with are asked at once, while the
+# window itself is still being built, and read when their turn comes.
+function Start-Helper([string]$arguments) {
+  $start = New-Object Diagnostics.ProcessStartInfo $exe, $arguments
+  $start.UseShellExecute = $false
+  $start.CreateNoWindow = $true
+  $start.RedirectStandardOutput = $true
+  $start.RedirectStandardError = $true
+  [Diagnostics.Process]::Start($start)
+}
+function Receive-Helper($process) {
+  $text = $process.StandardOutput.ReadToEnd() + "`n" + $process.StandardError.ReadToEnd()
+  $process.WaitForExit()
+  $result = [pscustomobject]@{ Ok = ($process.ExitCode -eq 0); Text = $text.Trim() }
+  $process.Dispose()
+  $result
+}
+$script:early = @{
+  version = Start-Helper '--version'; status = Start-Helper '--status'; agents = Start-Helper 'agents'
+}
 $presetsPath = [IO.Path]::ChangeExtension($exe, 'presets.json')
+$script:toastJob = $null
 $defaultPresets = @{ done = 'completed'; attention = 'knock,knock' }
 $defaultAppPattern = 'happy_alert'
 $notifyPath = [IO.Path]::ChangeExtension($exe, 'notify.json')
@@ -66,6 +88,7 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
     <SolidColorBrush x:Key="TileHover" Color="#141414"/>
     <SolidColorBrush x:Key="TrackFill" Color="#D4D4D4"/>
     <SolidColorBrush x:Key="Thumb" Color="#FAFAFA"/>
+    <SolidColorBrush x:Key="Ink" Color="#6B6B6B"/>
 
     <Style x:Key="StagePanel" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Card}"/>
@@ -290,6 +313,22 @@ $watchExe = Join-Path (Split-Path $exe) 'mx-haptic-watch.exe'
       <Setter Property="Height" Value="30"/>
       <Setter Property="Padding" Value="0"/>
       <Setter Property="ToolTip" Value="Play it"/>
+    </Style>
+    <!-- The drawing on a waveform tile: accent under the pointer, and when the
+         window marks it as the one on the stage. -->
+    <Style x:Key="TileGlyph" TargetType="Path">
+      <Setter Property="Stroke" Value="{DynamicResource Ink}"/>
+      <Setter Property="StrokeThickness" Value="2.5"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+          <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+        </DataTrigger>
+        <Trigger Property="Tag" Value="lit">
+          <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+        </Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Background" Value="Transparent"/>
@@ -719,7 +758,7 @@ if ($window.Icon) {
   $ui.LogoImage.Visibility = 'Visible'
 }
 
-$version = (& $exe --version 2>$null | Select-Object -First 1)
+$version = (Receive-Helper $script:early.version).Text
 $ui.SignatureText.Text = if ($version -match '^\d+\.\d+') { "Open MX Haptics $version, by dijital lab" }
 else { 'Open MX Haptics, by dijital lab' }
 
@@ -926,7 +965,7 @@ function Update-Tiles {
     $lit = ([string]$tile.Tag -eq $script:stagePattern)
     $tile.BorderBrush = if ($lit) { $tileLine } else { $clear }
     $tile.Background = if ($lit) { $tileFill } else { $clear }
-    $tile.Content.Children[0].Children[0].Fill.Color = Get-Color $(if ($lit) { $script:palette.Accent } else { $script:palette.Ink })
+    $tile.Content.Children[0].Tag = if ($lit) { 'lit' } else { $null }
   }
 }
 
@@ -1068,14 +1107,23 @@ function Update-FromStatus($result) {
     $ui.IntensitySlider.IsEnabled = ($state.levels -ne 'unknown')
 
     if ($script:waveTiles.Count -eq 0) {
+      $tileStyle = $window.FindResource('Tile')
+      $glyphStyle = $window.FindResource('TileGlyph')
       foreach ($id in $state.waveforms) {
-        $glyph = New-Object Windows.Controls.Canvas
+        # One path of round-capped strokes: a tenth of the work of 24 shapes.
+        $glyph = New-Object Windows.Shapes.Path
         $glyph.Height = 22
+        $glyph.Width = 96
         $glyph.HorizontalAlignment = 'Left'
-        $ink = New-Object Windows.Media.SolidColorBrush (Get-Color $script:palette.Ink)
-        $bars = New-Bars $glyph 24 2.5 4
-        Set-BarHeights $bars (Get-Samples ([string]$id) 24) 22 1
-        foreach ($bar in $bars) { $bar.Fill = $ink }
+        $glyph.Style = $glyphStyle
+        $samples = Get-Samples ([string]$id) 24
+        $strokes = New-Object Text.StringBuilder
+        for ($i = 0; $i -lt 24; $i++) {
+          $half = [Math]::Max(0.005, ($samples[$i] * 22 - 2.5) / 2)
+          [void]$strokes.AppendFormat([Globalization.CultureInfo]::InvariantCulture,
+            'M{0},{1} L{0},{2} ', ($i * 4 + 1.25), (11 - $half), (11 + $half))
+        }
+        $glyph.Data = [Windows.Media.Geometry]::Parse($strokes.ToString())
         $label = New-Object Windows.Controls.TextBlock
         $label.Text = Format-Wave $id
         $label.FontSize = 12
@@ -1085,18 +1133,10 @@ function Update-FromStatus($result) {
         [void]$content.Children.Add($glyph)
         [void]$content.Children.Add($label)
         $button = New-Object Windows.Controls.Button
-        $button.Style = $window.FindResource('Tile')
+        $button.Style = $tileStyle
         $button.Content = $content
         $button.Tag = [string]$id
         $button.ToolTip = "Play $(Format-Wave $id)"
-        $button.Add_Click({ param($sender) Invoke-Stage ([string]$sender.Tag) })
-        # The shape takes the accent while the pointer is on its tile.
-        $button.Add_MouseEnter({ param($sender)
-          $sender.Content.Children[0].Children[0].Fill.Color = Get-Color $script:palette.Accent })
-        $button.Add_MouseLeave({ param($sender)
-          if ([string]$sender.Tag -ne $script:stagePattern) {
-            $sender.Content.Children[0].Children[0].Fill.Color = Get-Color $script:palette.Ink
-          } })
         if ($script:waveTiles.Count % 4 -eq 0) {
           $tileRow = [Windows.Controls.Primitives.UniformGrid]::new()
           $tileRow.Columns = 4
@@ -1167,7 +1207,7 @@ function Update-Agents($result) {
 
 # Apps that have a notification in the notification centre right now, as
 # id -> name. Only who sent each one is read. $null when Windows refuses.
-function Get-ToastApps {
+$toastScript = {
   $found = [ordered]@{}
   try {
     Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -1191,6 +1231,18 @@ function Get-ToastApps {
     }
   } catch { return $null }
   $found
+}
+function Get-ToastApps {
+  $first = $script:toastJob
+  if (-not $first) { return (& $toastScript) }
+  # The first look was started beside the window; take its answer.
+  $script:toastJob = $null
+  try { @($first.Shell.EndInvoke($first.Handle))[0] } catch { $null } finally { $first.Shell.Dispose() }
+}
+if (-not $script:toastJob) {
+  $shell = [powershell]::Create()
+  [void]$shell.AddScript($toastScript.ToString())
+  $script:toastJob = @{ Shell = $shell; Handle = $shell.BeginInvoke() }
 }
 
 function Read-NotifyApps {
@@ -1276,6 +1328,7 @@ function Update-NotifyApps {
     [void]$ui.NotifyPanel.Children.Add($line)
   }
   $waveforms = if ($script:state) { @($script:state.waveforms) } else { @() }
+  $waveLabels = @($waveforms | ForEach-Object { Format-Wave $_ })
   $wasLoading = $script:loading
   $script:loading = $true
   try {
@@ -1311,7 +1364,6 @@ function Update-NotifyApps {
       $switch.IsChecked = [bool]$entry.on
       $switch.IsEnabled = ($null -ne $seen)
       $switch.Tag = $parts
-      $switch.Add_Click({ param($sender) [void](Save-AppRow $sender.Tag) })
       [Windows.Controls.Grid]::SetColumn($switch, 3)
       $parts.switch = $switch
       [void]$row.Children.Add($switch)
@@ -1320,7 +1372,7 @@ function Update-NotifyApps {
       if ($waveforms.Count -gt 0) {
         $waveBox = New-Object Windows.Controls.ComboBox
         $waveBox.Style = $window.FindResource('WavePicker')
-        foreach ($wave in $waveforms) { [void]$waveBox.Items.Add((Format-Wave $wave)) }
+        $waveBox.ItemsSource = $waveLabels
         $countBox = New-Object Windows.Controls.ComboBox
         foreach ($count in '1x', '2x', '3x') { [void]$countBox.Items.Add($count) }
         $countBox.SelectedItem = '1x'
@@ -1332,12 +1384,6 @@ function Update-NotifyApps {
           $box.Margin = '0,0,8,0'
           $box.Opacity = $dim
           $box.Tag = $parts
-          $box.Add_SelectionChanged({
-            param($sender)
-            if ($script:loading) { return }
-            # Played at once: that is how you feel which one you picked.
-            Invoke-Play (Save-AppRow $sender.Tag)
-          })
           [Windows.Controls.Grid]::SetColumn($box, $column)
           $column++
           [void]$row.Children.Add($box)
@@ -1352,11 +1398,13 @@ function Update-NotifyApps {
 
 function Update-State {
   Show-Message ''
-  $status = Invoke-Haptic @('--status')
+  $early = $script:early
+  $script:early = $null
+  $status = if ($early) { Receive-Helper $early.status } else { Invoke-Haptic @('--status') }
   # A mouse that had dozed off can miss the first look; the second finds it.
   if (-not $status.Ok) { $status = Invoke-Haptic @('--status') }
   Update-FromStatus $status
-  Update-Agents (Invoke-Haptic @('agents'))
+  Update-Agents $(if ($early) { Receive-Helper $early.agents } else { Invoke-Haptic @('agents') })
   Update-NotifyApps
 }
 
@@ -1404,6 +1452,27 @@ $ui.DefaultButton.Add_Click({
   if ($script:state) { $ui.IntensitySlider.Value = [double]$script:state.default_intensity }
 })
 $ui.RefreshButton.Add_Click({ Update-State; Update-Fold })
+# One handler for every tile and one pair for every app row. Binding a script
+# to an event is slow in PowerShell, and one for each control made the window
+# open late.
+$ui.WaveformPanel.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent,
+  [Windows.RoutedEventHandler] { param($sender, $e)
+    if ($e.OriginalSource -is [Windows.Controls.Button] -and $e.OriginalSource.Tag) {
+      Invoke-Stage ([string]$e.OriginalSource.Tag)
+    } })
+$appSwitched = [Windows.RoutedEventHandler] { param($sender, $e)
+  if (-not $script:loading -and $e.OriginalSource.Tag -is [hashtable]) { [void](Save-AppRow $e.OriginalSource.Tag) }
+}
+# Checked and Unchecked, not Click: they also fire when something other than
+# the pointer flips the switch.
+$ui.NotifyPanel.AddHandler([Windows.Controls.Primitives.ToggleButton]::CheckedEvent, $appSwitched)
+$ui.NotifyPanel.AddHandler([Windows.Controls.Primitives.ToggleButton]::UncheckedEvent, $appSwitched)
+$ui.NotifyPanel.AddHandler([Windows.Controls.Primitives.Selector]::SelectionChangedEvent,
+  [Windows.Controls.SelectionChangedEventHandler] { param($sender, $e)
+    if ($script:loading -or $e.OriginalSource.Tag -isnot [hashtable]) { return }
+    # Played at once: that is how you feel which one you picked.
+    Invoke-Play (Save-AppRow $e.OriginalSource.Tag)
+  })
 Show-LoopSpeed
 $ui.PlayButton.Add_Click({ if ($script:loop) { Stop-Loop } else { Invoke-Stage $script:stagePattern } })
 # Checked and Unchecked, not Click: they also fire when something other than
